@@ -118,6 +118,8 @@ textarea { min-height: 4.2rem; resize: vertical; }
 .sheet-theme { font-weight: 700; color: #5b21b6; }
 .sheet-meta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .3rem 1rem; font-size: .88rem; margin-top: .45rem; }
 .sheet-bonus { margin: .35rem 0 0; font-weight: 700; font-size: .9rem; color: #92400e; }
+.sheet-direction { margin: .35rem 0 0; font-weight: 700; font-size: .86rem; color: #92400e; }
+.sheet-left-out { margin: .25rem 0 0; font-size: .82rem; color: #475569; }
 .sheet-answer .sheet-head { border-bottom-style: dashed; }
 
 .ws-wrap { display: flex; flex-direction: column; gap: .6rem; align-items: center; }
@@ -172,7 +174,7 @@ textarea { min-height: 4.2rem; resize: vertical; }
 
 /* low-ink black & white */
 .sheets.low-ink .sheet { color: #000; }
-.sheets.low-ink .sheet-theme, .sheets.low-ink .sheet-bonus { color: #000; }
+.sheets.low-ink .sheet-theme, .sheets.low-ink .sheet-bonus, .sheets.low-ink .sheet-direction { color: #000; }
 .sheets.low-ink .word-bank li, .sheets.low-ink .word-bank li.bonus { background: transparent; border: 1px solid #000; }
 .sheets.low-ink .ws-cell { border-color: #9ca3af; }
 .sheets.low-ink .ws-cell.found { background: transparent; color: #000; border-radius: 0; outline: 2px solid #000; outline-offset: -2px; }

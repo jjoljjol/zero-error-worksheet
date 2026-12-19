@@ -12,6 +12,7 @@ const LATIN_FILL = toChars('ABCDEFGHIJKLMNOPQRSTUVWXYZ');
 const MAX_CUSTOM = 12;
 const MAX_WORDS = 13;
 const ATTEMPTS = 150;
+const UNIT_DIRS = [[0, 1], [0, -1], [1, 0], [-1, 0], [1, 1], [1, -1], [-1, 1], [-1, -1]];
 
 /** Keep only letters/numbers, upper-case Latin, 2..maxLength chars. Accepts an array or a free-text string. */
 export function sanitizeWords(input, maxLength = 15) {
@@ -111,6 +112,40 @@ function placeWord(grid, size, word, dir, rng) {
   return cells;
 }
 
+/** Every occurrence of a word in the final grid, in all 8 directions (forward, reverse, diagonal). */
+export function findWordOccurrences(rows, size, word) {
+  const chars = toChars(word);
+  const len = chars.length;
+  const found = [];
+  if (!Array.isArray(rows) || len < 2) return found;
+  for (let r = 0; r < size; r += 1) {
+    for (let c = 0; c < size; c += 1) {
+      for (const [dr, dc] of UNIT_DIRS) {
+        const er = r + dr * (len - 1);
+        const ec = c + dc * (len - 1);
+        if (er < 0 || er >= size || ec < 0 || ec >= size) continue;
+        let ok = true;
+        for (let i = 0; i < len; i += 1) {
+          if (!rows[r + dr * i] || rows[r + dr * i][c + dc * i] !== chars[i]) { ok = false; break; }
+        }
+        if (ok) found.push({ r, c, dr, dc });
+      }
+    }
+  }
+  return found;
+}
+
+/** True when at least one placed word runs backwards (right-to-left, bottom-to-top or diagonally up). */
+export function hasReversedWords(ws) {
+  for (const entry of (ws && ws.words) || []) {
+    const a = entry.cells && entry.cells[0];
+    const b = entry.cells && entry.cells[1];
+    if (!a || !b) continue;
+    if (b.r - a.r < 0 || b.c - a.c < 0) return true;
+  }
+  return false;
+}
+
 function buildOnce(list, size, dirs, rng) {
   const grid = Array.from({ length: size }, () => Array(size).fill(''));
   // Longer words first (ties keep deterministic rng shuffle).
@@ -155,7 +190,9 @@ export function generateWordSearch({
   let best = null;
   for (let attempt = 0; attempt < ATTEMPTS; attempt += 1) {
     const trial = buildOnce(list, cfg.size, cfg.dirs, rng);
-    if (trial) { best = trial; break; }
+    if (!trial) continue;
+    const unique = trial.placed.every((p) => findWordOccurrences(trial.grid, cfg.size, p.word).length === 1);
+    if (unique) { best = trial; break; }
   }
   if (best) {
     return finish({
@@ -165,8 +202,9 @@ export function generateWordSearch({
   }
   {
     // Deterministic fallback: place as many words as fit in order, report the rest as dropped.
+    // A word that appears more than once in the final grid is removed from that round and reported.
     const grid = Array.from({ length: cfg.size }, () => Array(cfg.size).fill(''));
-    const kept = [];
+    const candidates = [];
     const lost = [];
     for (const w of list) {
       let done = null;
@@ -174,15 +212,24 @@ export function generateWordSearch({
         done = placeWord(grid, cfg.size, w.word, dir, rng);
         if (done) break;
       }
-      if (done) kept.push({ word: w.word, bonus: Boolean(w.bonus), cells: done });
+      if (done) candidates.push({ word: w.word, bonus: Boolean(w.bonus), cells: done });
       else lost.push(w.word);
     }
-    const anyHangul = kept.some((p) => toChars(p.word).some(isHangul));
+    const anyHangul = candidates.some((p) => toChars(p.word).some(isHangul));
     const pool = anyHangul ? HANGUL_FILL : LATIN_FILL;
     for (let r = 0; r < cfg.size; r += 1) {
       for (let c = 0; c < cfg.size; c += 1) if (!grid[r][c]) grid[r][c] = rng.pick(pool);
     }
-    return finish({ seed: safeSeed, difficulty: diff, size: cfg.size, grid, placed: kept, dropped: tooLong.concat(lost), requested, themeId, locale });
+    const kept = [];
+    const duplicateLost = [];
+    for (const p of candidates) {
+      if (findWordOccurrences(grid, cfg.size, p.word).length === 1) kept.push(p);
+      else duplicateLost.push(p.word);
+    }
+    return finish({
+      seed: safeSeed, difficulty: diff, size: cfg.size, grid, placed: kept,
+      dropped: tooLong.concat(lost, duplicateLost), requested, themeId, locale,
+    });
   }
 }
 
@@ -204,43 +251,50 @@ function finish({ seed, difficulty, size, grid, placed, dropped, requested, them
   return ws;
 }
 
-const UNIT_DIRS = [[0, 1], [0, -1], [1, 0], [-1, 0], [1, 1], [1, -1], [-1, 1], [-1, -1]];
-
 export function verifyWordSearch(ws) {
   const errors = [];
   if (!ws || ws.kind !== 'wordsearch') return { ok: false, errors: ['not-a-wordsearch'] };
   const size = ws.size;
   if (!Number.isInteger(size) || size < 4) errors.push('bad-size');
+  let gridReady = Array.isArray(ws.rows) && ws.rows.length === size;
   if (!Array.isArray(ws.rows) || ws.rows.length !== size) errors.push('bad-rows');
   else {
     for (let r = 0; r < size; r += 1) {
       const row = ws.rows[r];
-      if (!Array.isArray(row) || row.length !== size) { errors.push(`bad-row-${r}`); continue; }
+      if (!Array.isArray(row) || row.length !== size) { errors.push(`bad-row-${r}`); gridReady = false; continue; }
       for (let c = 0; c < size; c += 1) {
-        if (typeof row[c] !== 'string' || charLength(row[c]) !== 1) errors.push(`bad-cell-${r}-${c}`);
+        if (typeof row[c] !== 'string' || charLength(row[c]) !== 1) { errors.push(`bad-cell-${r}-${c}`); gridReady = false; }
       }
     }
   }
   if (!Array.isArray(ws.words)) errors.push('bad-words');
   else {
+    const seenWords = new Set();
     for (const entry of ws.words) {
-      const chars = toChars(entry.word || '');
+      const word = entry.word || '';
+      const chars = toChars(word);
       const cells = entry.cells;
-      if (chars.length < 2 || chars.length > size) { errors.push(`bad-word-length:${entry.word}`); continue; }
-      if (!Array.isArray(cells) || cells.length !== chars.length) { errors.push(`bad-cells:${entry.word}`); continue; }
+      if (seenWords.has(word)) errors.push(`duplicate-word:${word}`);
+      else seenWords.add(word);
+      if (chars.length < 2 || chars.length > size) { errors.push(`bad-word-length:${word}`); continue; }
+      if (!Array.isArray(cells) || cells.length !== chars.length) { errors.push(`bad-cells:${word}`); continue; }
       const first = cells[0];
       const second = cells[1];
-      if (!first || !second) { errors.push(`short-cells:${entry.word}`); continue; }
+      if (!first || !second) { errors.push(`short-cells:${word}`); continue; }
       const dr = second.r - first.r;
       const dc = second.c - first.c;
-      if (!UNIT_DIRS.some(([ur, uc]) => ur === dr && uc === dc)) { errors.push(`bad-direction:${entry.word}`); continue; }
+      if (!UNIT_DIRS.some(([ur, uc]) => ur === dr && uc === dc)) { errors.push(`bad-direction:${word}`); continue; }
       for (let i = 0; i < chars.length; i += 1) {
         const cell = cells[i];
         const r = first.r + dr * i;
         const c = first.c + dc * i;
-        if (!cell || cell.r !== r || cell.c !== c) { errors.push(`not-contiguous:${entry.word}`); break; }
-        if (r < 0 || r >= size || c < 0 || c >= size) { errors.push(`out-of-bounds:${entry.word}`); break; }
-        if (!ws.rows[r] || ws.rows[r][c] !== chars[i]) { errors.push(`letter-mismatch:${entry.word}@${r},${c}`); break; }
+        if (!cell || cell.r !== r || cell.c !== c) { errors.push(`not-contiguous:${word}`); break; }
+        if (r < 0 || r >= size || c < 0 || c >= size) { errors.push(`out-of-bounds:${word}`); break; }
+        if (!ws.rows[r] || ws.rows[r][c] !== chars[i]) { errors.push(`letter-mismatch:${word}@${r},${c}`); break; }
+      }
+      if (gridReady) {
+        const count = findWordOccurrences(ws.rows, size, word).length;
+        if (count !== 1) errors.push(`occurrence-count:${word}:${count}`);
       }
     }
   }

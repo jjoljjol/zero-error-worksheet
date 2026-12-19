@@ -37,17 +37,16 @@ test('deterministic cores do not use Math.random, Date.now or timers', () => {
   assert.equal(rand.length, 1, 'app.js should use Math.random only for the new seed button');
 });
 
-test('index.html: no form, no upload, only the AdSense script is external, bilingual SEO tags', () => {
+test('index.html: no form, no upload, no external scripts, bilingual SEO tags', () => {
   const html = readFileSync(join(root, 'index.html'), 'utf8');
   assert.equal(/<form\b/i.test(html), false);
   assert.equal(/action\s*=\s*["']https?:/i.test(html), false);
   const externalScripts = [...html.matchAll(/<script[^>]+src="([^"]+)"/g)].map((m) => m[1]);
-  assert.equal(externalScripts.length, 2);
-  assert.ok(externalScripts.some((src) => src === 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-9123074917105769'));
-  assert.ok(externalScripts.some((src) => src.startsWith('./app.js?v=')));
+  assert.equal(externalScripts.length, 1);
+  assert.ok(externalScripts[0].startsWith('./app.js?v='));
   assert.equal(/fetch\s*\(|XMLHttpRequest/.test(html), false);
+  assert.equal(/adsbygoogle|googlesyndication|pagead2|google-adsense-account|ca-pub-/.test(html), false, 'index.html must not load AdSense');
   assert.match(html, /<html lang="ko">/);
-  assert.match(html, /name="google-adsense-account" content="ca-pub-9123074917105769"/);
   assert.match(html, /<title>[^<]*AIorSI/);
   assert.match(html, /<meta name="description" content="[^"]{60,}"/);
   assert.match(html, /rel="canonical" href="https:\/\/jjoljjol\.github\.io\/zero-error-worksheet\/"/);
@@ -57,7 +56,7 @@ test('index.html: no form, no upload, only the AdSense script is external, bilin
   assert.match(html, /property="og:title"/);
   assert.match(html, /property="og:description"/);
   assert.match(html, /rel="manifest"/);
-  assert.equal(/<script[^>]+src="https?:\/\/(?!pagead2\.googlesyndication\.com)/.test(html), false);
+  assert.equal(/<script[^>]+src="https?:\/\//.test(html), false, 'no external scripts');
   const jsonLd = html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/);
   assert.ok(jsonLd, 'JSON-LD block is missing');
   const data = JSON.parse(jsonLd[1]);
@@ -67,29 +66,72 @@ test('index.html: no form, no upload, only the AdSense script is external, bilin
   assert.ok(faq.mainEntity.length >= 4);
 });
 
-test('ads are hidden placeholder slots only (2 slots, no ad unit ids)', () => {
+test('ads are hidden placeholder slots only (2 slots, no AdSense, no ad unit ids)', () => {
   const html = readFileSync(join(root, 'index.html'), 'utf8');
   const slots = [...html.matchAll(/data-ad-slot="([^"]+)"/g)].map((m) => m[1]);
   assert.deepEqual(slots, ['below-summary', 'below-content']);
   assert.equal(/data-ad-slot="[^"]+"[^>]*hidden|hidden[^>]*data-ad-slot/g.test(html), true);
   assert.equal((html.match(/data-ad-slot=/g) || []).length, 2);
-  assert.equal(/data-ad-client|data-ad-slot="\d+"|adsbygoogle\.push/.test(html), false, 'no live ad units');
+  assert.equal(/data-ad-client|data-ad-slot="\d+"|adsbygoogle|googlesyndication|pagead2/.test(html), false, 'no live ad units or AdSense code');
   assert.equal(/<aside class="ad-slot" hidden/g.test(html), true);
 });
 
-test('service worker caches the whole shell from its own origin', () => {
+test('privacy copy matches the app: no ad scripts or third-party trackers', () => {
+  const privacy = readFileSync(join(root, 'privacy.html'), 'utf8');
+  assert.equal(/AdSense|adsbygoogle|googlesyndication|pagead2|ca-pub-/.test(privacy), false);
+  assert.match(privacy, /광고 스크립트를 불러오지 않/);
+  assert.match(privacy, /does not load ad scripts or third-party trackers/);
+});
+
+test('service worker caches the whole shell and uses network-first with an offline fallback', () => {
   const sw = readFileSync(join(root, 'sw.js'), 'utf8');
   assert.match(sw, /req\.method !== 'GET'/);
   assert.match(sw, /new URL\(req\.url\)\.origin !== self\.location\.origin/);
   assert.equal(/XMLHttpRequest|sendBeacon|WebSocket/.test(sw), false);
   assert.match(sw, /caches\.keys\(\)/);
+  // Network request must run before any cache lookup; cache is only used on failure.
+  assert.match(sw, /fetch\(req\)\.then\(\(res\) =>/);
+  assert.match(sw, /\.catch\(async \(\) => \{/);
+  assert.ok(sw.indexOf('fetch(req)') < sw.indexOf('caches.match(req)'), 'network must be tried before cache');
+  assert.match(sw, /cache\.put\(req, copy\)/);
+  assert.match(sw, /caches\.match\('\.\/index\.html'\)/);
+  assert.match(sw, /req\.mode === 'navigate'/);
   for (const asset of [
-    './index.html', './styles.css?v=0.2.0', './app.js?v=0.2.1', './app-core.js', './i18n.js',
+    './index.html', './styles.css?v=0.2.3', './app.js?v=0.2.3', './app-core.js', './i18n.js',
     './rng-core.js', './wordsearch-core.js', './maze-core.js', './math-core.js', './worksheet-core.js',
     './data/themes.json', './manifest.webmanifest', './privacy.html', './terms.html',
   ]) {
     assert.ok(sw.includes(`'${asset}'`), `sw shell should include ${asset}`);
   }
+});
+
+test('package.json, sw.js and index.html share the same cache/asset version', () => {
+  const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
+  const sw = readFileSync(join(root, 'sw.js'), 'utf8');
+  const html = readFileSync(join(root, 'index.html'), 'utf8');
+  const cache = sw.match(/const CACHE = 'aiorsi-zero-error-worksheet-v(\d+\.\d+\.\d+)';/);
+  assert.ok(cache, 'cache version is missing');
+  assert.equal(pkg.version, cache[1]);
+  assert.ok(html.includes(`./styles.css?v=${pkg.version}`));
+  assert.ok(html.includes(`./app.js?v=${pkg.version}`));
+  assert.ok(sw.includes(`./styles.css?v=${pkg.version}`));
+  assert.ok(sw.includes(`./app.js?v=${pkg.version}`));
+});
+
+test('name field has a clear button that resets only the saved name', () => {
+  const html = readFileSync(join(root, 'index.html'), 'utf8');
+  const app = readFileSync(join(root, 'app.js'), 'utf8');
+  assert.match(html, /id="name-clear-btn"/);
+  assert.match(html, /id="name-clear-btn"[^>]*data-i18n="name\.clear"/);
+  assert.match(app, /\$\('name-clear-btn'\)\.addEventListener\('click'/);
+  assert.match(app, /onName\.cancel\(\)/);
+  assert.match(app, /state\.config\.name = ''/);
+  assert.match(app, /\$\('name-input'\)\.value = ''/);
+  // The handler must not clear or overwrite any other storage key.
+  const start = app.indexOf("$('name-clear-btn').addEventListener");
+  const end = app.indexOf('});', start);
+  const handler = app.slice(start, end);
+  assert.equal(/localStorage\.(clear|removeItem)|SETTINGS_KEY|LANG_KEY/.test(handler), false);
 });
 
 test('source contains no real name, personal email, phone number or remote fonts', () => {
@@ -113,6 +155,11 @@ test('print CSS, PWA manifest and discovery files are present', () => {
   assert.match(css, /\.low-ink/);
   assert.match(css, /\.maze-solution/);
   assert.match(css, /\.ws-grid/);
+  // Print pagination: one sheet per page, no trailing blank page.
+  assert.match(css, /page-break-after:\s*always;\s*break-after:\s*page;/);
+  assert.match(css, /\.sheet:last-child\s*\{\s*page-break-after:\s*auto;\s*break-after:\s*auto;/);
+  assert.match(css, /\.sheet-direction\s*\{[^}]*\}/);
+  assert.match(css, /\.sheet-left-out\s*\{[^}]*\}/);
   const manifest = JSON.parse(readFileSync(join(root, 'manifest.webmanifest'), 'utf8'));
   assert.equal(manifest.display, 'standalone');
   assert.equal(manifest.start_url, './');
