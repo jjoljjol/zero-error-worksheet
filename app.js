@@ -308,7 +308,8 @@ function sheetHeader(ws, { answer = false } = {}) {
     if (theme) sub.append(mk('span', 'sheet-theme', `${theme.emoji || ''} ${themeName(theme)}`.trim()));
   }
   if (!answer) {
-    sub.append(mk('span', 'sheet-instr', t(lang, `sheet.${ws.kind}Instructions`)));
+    const instrKey = ws.kind === 'wordsearch' ? 'sheet.wsInstructions' : `sheet.${ws.kind}Instructions`;
+    sub.append(mk('span', 'sheet-instr', t(lang, instrKey)));
   } else if (name) {
     sub.append(mk('span', 'sheet-theme', t(lang, 'sheet.forName', { name })));
   }
