@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path';
 import {
   KINDS, DEFAULTS, normalizeKind, generateWorksheet, verifyWorksheet,
   sanitizeWords, sanitizeName, hasCarryAdd, hasBorrowSub, normalizeOptions, GRADE_PRESETS,
-  MIN_COUNT, MAX_COUNT, WS_DIFFICULTY, MAZE_DIFFICULTY,
+  MIN_COUNT, MAX_COUNT, WS_DIFFICULTY, MAZE_DIFFICULTY, findWordOccurrences, hasReversedWords,
 } from './worksheet-core.js';
 
 const root = dirname(fileURLToPath(import.meta.url));
@@ -14,6 +14,28 @@ const SEEDS = Array.from({ length: 100 }, (_, i) => String(i + 1));
 const themes = JSON.parse(readFileSync(join(root, 'data/themes.json'), 'utf8')).themes;
 const themeById = (id) => themes.find((th) => th.id === id);
 const DIFFS = ['easy', 'medium', 'hard'];
+const ALL_DIRS = [[0, 1], [0, -1], [1, 0], [-1, 0], [1, 1], [1, -1], [-1, 1], [-1, -1]];
+
+// Independent occurrence counter: every 8-direction match in the final grid.
+function countOccurrences(rows, size, word) {
+  const chars = Array.from(word);
+  let count = 0;
+  for (let r = 0; r < size; r += 1) {
+    for (let c = 0; c < size; c += 1) {
+      for (const [dr, dc] of ALL_DIRS) {
+        const er = r + dr * (chars.length - 1);
+        const ec = c + dc * (chars.length - 1);
+        if (er < 0 || er >= size || ec < 0 || ec >= size) continue;
+        let ok = true;
+        for (let i = 0; i < chars.length; i += 1) {
+          if (rows[r + dr * i][c + dc * i] !== chars[i]) { ok = false; break; }
+        }
+        if (ok) count += 1;
+      }
+    }
+  }
+  return count;
+}
 
 function configFor(kind, seed, index) {
   const difficulty = DIFFS[index % 3];
@@ -122,6 +144,74 @@ test('wordsearch: words that do not fit are reported in dropped, not hidden', ()
   assert.ok(ws.dropped.includes('ABCDEFGHIJK'), '11-letter word must be dropped in a 10x10 grid');
   assert.ok(ws.words.some((w) => w.word === 'CAT'));
   assert.equal(verifyWorksheet(ws).ok, true);
+});
+
+test('wordsearch: 100 rounds — every placed word appears exactly once in the final grid', () => {
+  for (let i = 0; i < 100; i += 1) {
+    const difficulty = DIFFS[i % 3];
+    const lang = i % 2 === 0 ? 'en' : 'ko';
+    const theme = themes[i % themes.length];
+    const custom = i % 7 === 0 ? (lang === 'ko' ? '별똥별' : 'ROCKET') : '';
+    const config = {
+      kind: 'wordsearch', seed: String(i + 1), difficulty, locale: lang, themeId: theme.id,
+      themeWords: theme.words[lang], customWords: custom, name: i % 5 === 0 ? (lang === 'ko' ? '지우' : 'Jiu') : '',
+    };
+    const ws = generateWorksheet(config);
+    assert.equal(ws.verify.ok, true, `round ${i + 1}: ${ws.verify.errors.join(', ')}`);
+    for (const entry of ws.words) {
+      const independent = countOccurrences(ws.rows, ws.size, entry.word);
+      const exported = findWordOccurrences(ws.rows, ws.size, entry.word).length;
+      assert.equal(independent, 1, `round ${i + 1} word ${entry.word} appears ${independent} times`);
+      assert.equal(exported, 1, `round ${i + 1} word ${entry.word} exported count ${exported}`);
+      const cells = entry.cells;
+      assert.equal(cells.map((c) => ws.rows[c.r][c.c]).join(''), entry.word);
+    }
+    // Dropped words are reported and never silently listed as findable.
+    for (const word of ws.dropped) assert.equal(ws.words.some((w) => w.word === word), false);
+  }
+});
+
+test('wordsearch: duplicate occurrence fails verification; impossible duplicate is dropped and reported', () => {
+  const manual = {
+    kind: 'wordsearch', size: 4,
+    rows: [['C', 'A', 'T', 'X'], ['C', 'A', 'T', 'Y'], ['A', 'B', 'C', 'D'], ['E', 'F', 'G', 'H']],
+    words: [{ word: 'CAT', bonus: false, cells: [{ r: 0, c: 0 }, { r: 0, c: 1 }, { r: 0, c: 2 }] }],
+  };
+  const res = verifyWorksheet(manual);
+  assert.equal(res.ok, false);
+  assert.ok(res.errors.some((e) => e === 'occurrence-count:CAT:2'), res.errors.join(', '));
+
+  // A palindrome always matches in two directions, so the fallback removes it from the round.
+  const ws = generateWorksheet({
+    kind: 'wordsearch', seed: '1', difficulty: 'easy', locale: 'en', customWords: 'AA, CAT', themeWords: [],
+  });
+  assert.equal(ws.words.some((w) => w.word === 'AA'), false);
+  assert.ok(ws.dropped.includes('AA'), 'excluded word must be visible in dropped');
+  assert.ok(ws.words.some((w) => w.word === 'CAT'));
+  assert.equal(ws.verify.ok, true);
+});
+
+test('wordsearch: reversed word flag matches directions and only appears when needed', () => {
+  let reversedRounds = 0;
+  for (let i = 1; i <= 30; i += 1) {
+    const ws = generateWorksheet({
+      kind: 'wordsearch', seed: String(i), difficulty: 'hard', themeWords: themeById('space').words.en, locale: 'en',
+    });
+    const expected = ws.words.some((w) => {
+      const a = w.cells[0];
+      const b = w.cells[1];
+      return (b.r - a.r < 0) || (b.c - a.c < 0);
+    });
+    assert.equal(hasReversedWords(ws), expected, `seed ${i}`);
+    if (expected) reversedRounds += 1;
+  }
+  assert.ok(reversedRounds > 0, 'hard should include reversed words in some rounds');
+  for (let i = 1; i <= 10; i += 1) {
+    const easy = generateWorksheet({
+      kind: 'wordsearch', seed: String(i), difficulty: 'easy', themeWords: themeById('space').words.en, locale: 'en',
+    });
+    assert.equal(hasReversedWords(easy), false, 'easy uses only right/down words');
+  }
 });
 
 test('wordsearch: tampering with the grid or a word fails verification', () => {

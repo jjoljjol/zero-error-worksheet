@@ -1,6 +1,6 @@
 // One entry point for all three worksheets. Every generator verifies itself before returning.
 import { normalizeSeed } from './rng-core.js';
-import { generateWordSearch, verifyWordSearch, sanitizeWords, sanitizeName, WS_DIFFICULTY, solutionCells } from './wordsearch-core.js';
+import { generateWordSearch, verifyWordSearch, sanitizeWords, sanitizeName, WS_DIFFICULTY, solutionCells, hasReversedWords, findWordOccurrences } from './wordsearch-core.js';
 import { generateMaze, verifyMaze, MAZE_DIFFICULTY } from './maze-core.js';
 import { generateMath, verifyMath, normalizeOptions, GRADE_PRESETS, OPS, OP_SYMBOL, digitsRange, hasCarryAdd, hasBorrowSub, MIN_COUNT, MAX_COUNT, MIN_DIGITS, MAX_DIGITS } from './math-core.js';
 
@@ -72,7 +72,7 @@ export function verifyWorksheet(ws) {
 }
 
 export {
-  sanitizeWords, sanitizeName, solutionCells, WS_DIFFICULTY, MAZE_DIFFICULTY,
+  sanitizeWords, sanitizeName, solutionCells, WS_DIFFICULTY, MAZE_DIFFICULTY, hasReversedWords, findWordOccurrences,
   normalizeOptions, GRADE_PRESETS, OPS, OP_SYMBOL, digitsRange, hasCarryAdd, hasBorrowSub,
   MIN_COUNT, MAX_COUNT, MIN_DIGITS, MAX_DIGITS,
 };

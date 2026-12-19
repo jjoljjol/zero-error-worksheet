@@ -27,3 +27,22 @@ test('every sheet header key built in app.js exists in EN and KR (no raw i18n ke
   assert.equal(app.includes('sheet.wordsearchInstructions'), false);
   assert.match(app, /ws\.kind === 'wordsearch' \? 'sheet\.wsInstructions'/);
 });
+
+test('reverse-reading hint and left-out-word note are bilingual and rendered in the sheet header', () => {
+  for (const key of ['sheet.wsReverseHint', 'sheet.leftOut', 'name.clear']) {
+    assert.ok(hasKey('en', key), `missing en key ${key}`);
+    assert.ok(hasKey('ko', key), `missing ko key ${key}`);
+    assert.notEqual(t('en', key), key);
+    assert.notEqual(t('ko', key), key);
+  }
+  assert.match(t('ko', 'sheet.wsReverseHint'), /뒤에서부터/);
+  assert.match(t('en', 'sheet.wsReverseHint'), /backwards/i);
+  assert.match(t('ko', 'sheet.leftOut', { words: 'CAT' }), /CAT/);
+  assert.match(t('en', 'sheet.leftOut', { words: 'CAT' }), /CAT/);
+  assert.match(app, /hasReversedWords\(ws\)/);
+  assert.match(app, /t\(lang, 'sheet\.wsReverseHint'\)/);
+  assert.match(app, /'sheet-direction'/);
+  assert.match(app, /'sheet\.leftOut'/);
+  assert.match(app, /'sheet-left-out'/);
+  assert.match(app, /ws\.dropped\.join\(', '\)/);
+});

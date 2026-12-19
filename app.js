@@ -3,7 +3,7 @@
 import { BRAND, formatPageTitle } from './app-core.js';
 import {
   DEFAULTS, KINDS, GRADE_PRESETS, MAZE_DIFFICULTY, WS_DIFFICULTY,
-  generateWorksheet, verifyWorksheet, solutionCells, sanitizeName, MAX_COUNT, MIN_COUNT, OP_SYMBOL,
+  generateWorksheet, verifyWorksheet, solutionCells, sanitizeName, hasReversedWords, MAX_COUNT, MIN_COUNT, OP_SYMBOL,
 } from './worksheet-core.js';
 import { detectLang, t } from './i18n.js';
 
@@ -314,6 +314,9 @@ function sheetHeader(ws, { answer = false } = {}) {
     sub.append(mk('span', 'sheet-theme', t(lang, 'sheet.forName', { name })));
   }
   head.append(sub);
+  if (!answer && ws.kind === 'wordsearch' && hasReversedWords(ws)) {
+    head.append(mk('p', 'sheet-direction', t(lang, 'sheet.wsReverseHint')));
+  }
   if (!answer) {
     const meta = mk('div', 'sheet-meta');
     meta.append(mk('span', '', `${t(lang, 'sheet.nameLabel')}: ____________________`));
@@ -323,6 +326,9 @@ function sheetHeader(ws, { answer = false } = {}) {
       const bonus = ws.words.find((w) => w.bonus);
       if (bonus) head.append(mk('p', 'sheet-bonus', t(lang, 'sheet.bonus', { name: bonus.word })));
     }
+  }
+  if (ws.dropped && ws.dropped.length) {
+    head.append(mk('p', 'sheet-left-out', t(lang, 'sheet.leftOut', { words: ws.dropped.join(', ') })));
   }
   return head;
 }
@@ -443,10 +449,15 @@ function renderPreview(ws) {
 
 function debounce(fn, ms) {
   let timer = null;
-  return (...args) => {
+  const wrapped = (...args) => {
     if (timer) clearTimeout(timer);
     timer = setTimeout(() => { timer = null; fn(...args); }, ms);
   };
+  wrapped.cancel = () => {
+    if (timer) clearTimeout(timer);
+    timer = null;
+  };
+  return wrapped;
 }
 
 function bind() {
@@ -480,6 +491,13 @@ function bind() {
     generate();
   }, 180);
   $('name-input').addEventListener('input', (e) => onName(e.target.value));
+  $('name-clear-btn').addEventListener('click', () => {
+    onName.cancel();
+    state.config.name = '';
+    $('name-input').value = '';
+    generate();
+    $('name-input').focus();
+  });
   $('difficulty-select').addEventListener('change', (e) => {
     if (['easy', 'medium', 'hard'].includes(e.target.value)) state.config.difficulty = e.target.value;
     generate();
