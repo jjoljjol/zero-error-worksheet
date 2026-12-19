@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "themes": [
+    {
+      "id": "dinosaurs",
+      "name": { "ko": "공룡", "en": "Dinosaurs" },
+      "emoji": "🦕",
+      "words": {
+        "ko": ["공룡", "티라노", "트리케라", "랩터", "화석", "발자국", "알껍질", "육식", "초식", "쥐라기", "백악기", "공룡뼈"],
+        "en": ["DINOSAUR", "FOSSIL", "RAPTOR", "JURASSIC", "TRIASSIC", "CLAW", "EGG", "SCALES", "EXTINCT", "MUSEUM", "FOOTPRINT", "HERBIVORE"]
+      }
+    },
+    {
+      "id": "space",
+      "name": { "ko": "우주", "en": "Space" },
+      "emoji": "🚀",
+      "words": {
+        "ko": ["우주", "행성", "보름달", "별자리", "로켓", "은하", "태양", "궤도", "우주인", "혜성", "망원경", "블랙홀"],
+        "en": ["PLANET", "STAR", "ROCKET", "GALAXY", "SUN", "ORBIT", "ASTRONAUT", "COMET", "MOON", "TELESCOPE", "SATURN", "METEOR"]
+      }
+    },
+    {
+      "id": "ocean",
+      "name": { "ko": "바다", "en": "Ocean" },
+      "emoji": "🌊",
+      "words": {
+        "ko": ["바다", "고래", "상어", "문어", "산호", "조개", "파도", "해초", "거북", "물고기", "꽃게", "돌고래"],
+        "en": ["OCEAN", "WHALE", "SHARK", "OCTOPUS", "CORAL", "SHELL", "WAVE", "SEAWEED", "TURTLE", "FISH", "CRAB", "DOLPHIN"]
+      }
+    },
+    {
+      "id": "animals",
+      "name": { "ko": "동물", "en": "Animals" },
+      "emoji": "🐾",
+      "words": {
+        "ko": ["동물", "사자", "호랑이", "코끼리", "토끼", "여우", "불곰", "판다", "기린", "원숭이", "고양이", "강아지"],
+        "en": ["ANIMAL", "LION", "TIGER", "ELEPHANT", "RABBIT", "FOX", "BEAR", "PANDA", "GIRAFFE", "MONKEY", "CAT", "DOG"]
+      }
+    },
+    {
+      "id": "food",
+      "name": { "ko": "음식", "en": "Food" },
+      "emoji": "🍎",
+      "words": {
+        "ko": ["음식", "사과", "식빵", "우유", "김치", "피자", "바나나", "포도", "비빔밥", "수박", "당근", "딸기"],
+        "en": ["FOOD", "APPLE", "BREAD", "MILK", "PIZZA", "BANANA", "GRAPE", "RICE", "MELON", "CARROT", "BERRY", "COOKIE"]
+      }
+    }
+  ]
+}
