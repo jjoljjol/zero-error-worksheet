@@ -21,6 +21,13 @@ jobs:
       - name: Apply staged files
         run: |
           set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('.zew-patch-09')
+          s = p.read_text()
+          assert 'en373zus' in s
+          p.write_text(s.replace('en373zus', 'en333zus'))
+          PY
           cat .zew-patch-* | tr -d '\n' | base64 -d | tar -xzf -
           rm -f .zew-patch-* .github/workflows/apply-zew-patch.yml
           git config user.name "github-actions[bot]"
