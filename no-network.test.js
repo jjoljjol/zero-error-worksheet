@@ -97,7 +97,7 @@ test('service worker caches the whole shell and uses network-first with an offli
   assert.match(sw, /caches\.match\('\.\/index\.html'\)/);
   assert.match(sw, /req\.mode === 'navigate'/);
   for (const asset of [
-    './index.html', './styles.css?v=0.2.3', './app.js?v=0.2.3', './app-core.js', './i18n.js',
+    './index.html', './styles.css?v=0.2.4', './app.js?v=0.2.4', './app-core.js', './i18n.js',
     './rng-core.js', './wordsearch-core.js', './maze-core.js', './math-core.js', './worksheet-core.js',
     './data/themes.json', './manifest.webmanifest', './privacy.html', './terms.html',
   ]) {
