@@ -1,4 +1,4 @@
-const CACHE = 'aiorsi-zero-error-worksheet-v0.2.0';
+const CACHE = 'aiorsi-zero-error-worksheet-v0.2.1';
 const SHELL = [
   './', './index.html', './styles.css?v=0.2.0', './app.js?v=0.2.0', './app-core.js', './i18n.js',
   './rng-core.js', './wordsearch-core.js', './maze-core.js', './math-core.js', './worksheet-core.js',
