@@ -84,7 +84,7 @@ test('service worker caches the whole shell from its own origin', () => {
   assert.equal(/XMLHttpRequest|sendBeacon|WebSocket/.test(sw), false);
   assert.match(sw, /caches\.keys\(\)/);
   for (const asset of [
-    './index.html', './styles.css?v=0.2.0', './app.js?v=0.2.0', './app-core.js', './i18n.js',
+    './index.html', './styles.css?v=0.2.0', './app.js?v=0.2.1', './app-core.js', './i18n.js',
     './rng-core.js', './wordsearch-core.js', './maze-core.js', './math-core.js', './worksheet-core.js',
     './data/themes.json', './manifest.webmanifest', './privacy.html', './terms.html',
   ]) {
