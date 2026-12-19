@@ -186,6 +186,10 @@ textarea { min-height: 4.2rem; resize: vertical; }
 .info-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: .8rem; }
 .info-grid .card { margin: 0; }
 .info h3 { margin-top: 0; }
+.resources .resource-list { list-style: none; padding: 0; margin: .7rem 0 0; display: grid; gap: .5rem; }
+.resources .resource-list li { border: 1px solid var(--line); border-radius: 10px; padding: .6rem .8rem; background: var(--bg); }
+.resources .resource-list a { font-weight: 700; text-decoration: underline; text-underline-offset: 2px; }
+.resources .res-desc { display: block; color: var(--muted); font-size: .88rem; margin-top: .15rem; }
 .faq { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: .7rem .9rem; margin: .5rem 0; }
 .faq summary { font-weight: 700; cursor: pointer; }
 .faq p { margin: .45rem 0 0; color: var(--muted); }
